@@ -9,7 +9,7 @@ const stockResources = [
     { label: 'LIVE STOCK', resource: 'livestocks' },
     { label: 'ORDER ENTRY', resource: 'order-entries' },
     { label: 'INVOICE', resource: 'invoices' },
-    { label: 'INVOICE PO', resource: 'invoice-pos' },
+    { label: 'PRIMARY PO', resource: 'invoice-pos' },
     { label: 'REJECTION STOCK', resource: 'rejection-stocks' },
     { label: 'REJECTION ENTRY', resource: 'rejection-entries' },
     { label: 'DAILY PRODUCTION REPORT STOCK', resource: 'daily-prod-report-stocks' },
