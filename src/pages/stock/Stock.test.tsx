@@ -1,6 +1,7 @@
 import axios, { AxiosHeaders, type AxiosResponse } from 'axios';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Stock from './Stock';
 
@@ -100,7 +101,40 @@ describe('stock record actions', () => {
     ));
   });
 
-  it('loads a record before editing and sends the updated fields', async () => {
+  it('blocks creating a duplicate Live Stock kva', async () => {
+    vi.mocked(axios.get).mockResolvedValue(response([{ _id: 'live-1', kva: '100' }]));
+    renderStock('livestocks');
+
+    await screen.findByText('100');
+    fireEvent.click(screen.getByRole('button', { name: 'New record' }));
+    fireEvent.change(screen.getByLabelText('kva *'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create record' }));
+
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('already exists'));
+  });
+
+  it('warns to check before retrying a create that failed during derived-stock synchronization', async () => {
+    vi.mocked(axios.get).mockResolvedValue(response([]));
+    vi.mocked(axios.isAxiosError).mockReturnValue(true);
+    vi.mocked(axios.post).mockRejectedValue({
+      response: { status: 500, data: { message: 'Derived stock sync failed.' } },
+    });
+    renderStock('order-entries');
+
+    await screen.findByText('No records found.');
+    fireEvent.click(screen.getByRole('button', { name: 'New record' }));
+    fireEvent.change(screen.getByLabelText('material *'), { target: { value: 'CORE' } });
+    fireEvent.change(screen.getByLabelText('kva *'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('code *'), { target: { value: 'CORE-100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create record' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('before retrying'),
+    ));
+  });
+
+  it('hides Live Stock codes from the table but lets users fill them in via PUT', async () => {
     const record = { _id: 'live-1', kva: '100', codeCore: 'CORE-1', looseCoreOrderedKG: 25 };
     vi.mocked(axios.get).mockImplementation(async (url) => (
       url.endsWith('/live-1') ? response(record) : response([record])
@@ -109,16 +143,22 @@ describe('stock record actions', () => {
     renderStock('livestocks');
 
     await screen.findByText('100');
+    expect(screen.queryByRole('columnheader', { name: 'codeCore' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'codeLV' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'codeHV' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Live Stock' }));
     await screen.findByRole('heading', { name: 'Edit Live Stock' });
 
     expect(screen.queryByLabelText('looseCoreOrderedKG')).toBeNull();
+    fireEvent.change(screen.getByLabelText('codeCore'), { target: { value: 'CORE-2' } });
+    fireEvent.change(screen.getByLabelText('codeLV'), { target: { value: 'LV-2' } });
+    fireEvent.change(screen.getByLabelText('codeHV'), { target: { value: 'HV-2' } });
     fireEvent.change(screen.getByLabelText('kva *'), { target: { value: '150' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(axios.put).toHaveBeenCalledWith(
       `${stockEndpoint}/livestocks/live-1`,
-      expect.objectContaining({ kva: '150' }),
+      expect.objectContaining({ kva: '150', codeCore: 'CORE-2', codeLV: 'LV-2', codeHV: 'HV-2' }),
     ));
     expect(axios.get).toHaveBeenCalledWith(`${stockEndpoint}/livestocks/live-1`);
   });

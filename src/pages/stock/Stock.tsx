@@ -35,7 +35,7 @@ const models: Model[] = [
       { key: 'kva', required: true }, { key: 'codeCore' }, { key: 'codeLV' }, { key: 'codeHV' }, { key: 'location' },
     ],
     displayFields: [
-      'kva', 'codeCore', 'codeLV', 'codeHV', 'looseCoreOrderedKG', 'lvConductorOrderedKG',
+      'kva', 'looseCoreOrderedKG', 'lvConductorOrderedKG',
       'hvConductorOrderedKG', 'looseCoreStockKG', 'lvConductorStockKG', 'hvConductorStockKG',
       'readyToDispatch', 'rtdRepairing', 'defective', 'dispatch', 'location',
     ],
@@ -66,7 +66,7 @@ const models: Model[] = [
     ],
   },
   {
-    label: 'Invoice PO',
+    label: 'Primary PO',
     resource: 'invoice-pos',
     fields: [
       { key: 'date', type: 'date' }, { key: 'POnumber' }, { key: 'supplier' }, { key: 'icode' },
@@ -170,6 +170,17 @@ const models: Model[] = [
     ],
   },
 ];
+
+const resourcesWithDerivedStockSync = new Set([
+  'order-entries',
+  'rejection-entries',
+  'daily-prods',
+  'per-job-data',
+  'stock-adjustment-entries',
+  'repairing-data',
+  'repairing-data-return-stocks',
+  'repairing-data-repairing-stocks',
+]);
 
 const getId = (record: StockRecord) => record._id || record.id || '';
 
@@ -345,6 +356,16 @@ const Stock = () => {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (
+      model.resource === 'livestocks'
+      && records.some((record) => (
+        String(record.kva ?? '') === form.kva && (!editingId || getId(record) !== editingId)
+      ))
+    ) {
+      toast.error('A Live Stock record already exists for this kva. Edit the existing record instead.');
+      return;
+    }
+
     const payload: Record<string, unknown> = {};
     for (const field of model.fields) {
       const value = form[field.key] ?? '';
@@ -375,6 +396,15 @@ const Stock = () => {
       await loadRecords();
     } catch (requestError) {
       console.error(`Failed to ${editingId ? 'update' : 'create'} ${model.label.toLowerCase()}.`, requestError);
+      if (
+        !editingId
+        && resourcesWithDerivedStockSync.has(model.resource)
+        && axios.isAxiosError(requestError)
+        && requestError.response?.status === 500
+      ) {
+        toast.error('The source record may have been saved, but stock synchronization failed. Check this resource and related stock records before retrying.');
+        return;
+      }
       toast.error(getErrorMessage(requestError, `Failed to ${editingId ? 'update' : 'create'} record.`));
     } finally {
       setSaving(false);
