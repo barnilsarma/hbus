@@ -1,6 +1,13 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth";
+import {
+  getAuth,
+  getRedirectResult,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+} from "firebase/auth";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
 
@@ -23,6 +30,17 @@ const auth = getAuth(app);
 const googleAuthProvider = new GoogleAuthProvider();
 
 const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
+const signInWithGooglePopup = () => signInWithPopup(auth, googleAuthProvider);
+const signInWithGoogleRedirect = () => signInWithRedirect(auth, googleAuthProvider);
+const getGoogleRedirectResult = () => getRedirectResult(auth);
 const signOutGoogle = () => signOut(auth);
 
-export { auth, googleAuthProvider, signInWithGoogle, signOutGoogle };
+export {
+  auth,
+  googleAuthProvider,
+  getGoogleRedirectResult,
+  signInWithGoogle,
+  signInWithGooglePopup,
+  signInWithGoogleRedirect,
+  signOutGoogle,
+};
